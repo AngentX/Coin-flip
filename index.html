@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coin Flip</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #f4f5f7;
+    color: #1f2328;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .card {
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+    padding: 36px 32px 28px;
+    width: min(380px, 92vw);
+    text-align: center;
+  }
+  h1 { font-size: 1.35rem; font-weight: 650; margin-bottom: 4px; }
+  .sub { font-size: 0.9rem; color: #6b7280; margin-bottom: 28px; }
+
+  .stage { perspective: 900px; height: 190px; display: flex; align-items: center; justify-content: center; }
+  .toss-wrap { will-change: transform; }
+  .toss-wrap.toss { animation: toss 1.6s cubic-bezier(.3,.6,.4,1); }
+  @keyframes toss {
+    0%   { transform: translateY(0) scale(1); }
+    45%  { transform: translateY(-90px) scale(1.12); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  .coin {
+    width: 150px; height: 150px;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 1.6s cubic-bezier(.2,.7,.25,1);
+    cursor: pointer;
+  }
+  .face {
+    position: absolute; inset: 0;
+    border-radius: 50%;
+    backface-visibility: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 700; letter-spacing: 0.12em; font-size: 0.85rem;
+    color: #7a5a12;
+    background: radial-gradient(circle at 35% 30%, #fff3c4 0%, #f5cf5a 35%, #d9a520 75%, #b98611 100%);
+    box-shadow: inset 0 0 0 6px #c99418, inset 0 0 0 9px #f2d277, 0 6px 14px rgba(0,0,0,0.18);
+    user-select: none;
+  }
+  .face svg { width: 56px; height: 56px; margin-bottom: 6px; }
+  .tails { transform: rotateX(180deg); }
+
+  .result { height: 32px; margin-top: 18px; font-size: 1.4rem; font-weight: 650; transition: opacity .2s; }
+  .result.hidden { opacity: 0; }
+
+  button.flip {
+    margin-top: 14px;
+    width: 100%;
+    padding: 14px;
+    border: none; border-radius: 12px;
+    background: #2563eb; color: #fff;
+    font-size: 1rem; font-weight: 600;
+    cursor: pointer;
+    transition: background .15s, transform .05s;
+  }
+  button.flip:hover { background: #1d4ed8; }
+  button.flip:active { transform: scale(0.98); }
+  button.flip:disabled { background: #93b4f5; cursor: default; }
+
+  .stats { display: flex; justify-content: space-around; margin-top: 22px; padding-top: 18px; border-top: 1px solid #eceef1; }
+  .stat .n { font-size: 1.3rem; font-weight: 650; }
+  .stat .l { font-size: 0.78rem; color: #6b7280; text-transform: uppercase; letter-spacing: 0.06em; }
+  .history { display: flex; justify-content: center; gap: 6px; margin-top: 16px; min-height: 22px; flex-wrap: wrap; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; font-size: 0.68rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .dot.h { background: #fdf0c4; color: #8a6510; }
+  .dot.t { background: #e5e7eb; color: #4b5563; }
+  .reset { margin-top: 14px; background: none; border: none; color: #6b7280; font-size: 0.82rem; cursor: pointer; }
+  .reset:hover { color: #1f2328; text-decoration: underline; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Coin Flip</h1>
+    <p class="sub">Tap the coin or press Flip</p>
+
+    <div class="stage">
+      <div class="toss-wrap" id="tossWrap">
+        <div class="coin" id="coin">
+          <div class="face heads">
+            <svg viewBox="0 0 24 24" fill="#9a7414"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"/></svg>
+            HEADS
+          </div>
+          <div class="face tails">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#9a7414" stroke-width="2.2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>
+            TAILS
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="result hidden" id="result">&nbsp;</div>
+    <button class="flip" id="flipBtn">Flip</button>
+
+    <div class="stats">
+      <div class="stat"><div class="n" id="hCount">0</div><div class="l">Heads</div></div>
+      <div class="stat"><div class="n" id="tCount">0</div><div class="l">Tails</div></div>
+      <div class="stat"><div class="n" id="total">0</div><div class="l">Flips</div></div>
+    </div>
+    <div class="history" id="history"></div>
+    <button class="reset" id="resetBtn">Reset</button>
+  </div>
+
+<script>
+  const coin = document.getElementById('coin');
+  const wrap = document.getElementById('tossWrap');
+  const resultEl = document.getElementById('result');
+  const flipBtn = document.getElementById('flipBtn');
+  const hCount = document.getElementById('hCount');
+  const tCount = document.getElementById('tCount');
+  const total = document.getElementById('total');
+  const history = document.getElementById('history');
+
+  let rot = 0, busy = false, queued = null;
+  let heads = 0, tails = 0, past = [];
+
+  function randomSide() {
+    const a = new Uint32Array(1);
+    crypto.getRandomValues(a);
+    return a[0] % 2 === 0 ? 'heads' : 'tails';
+  }
+
+  function flip(side) {
+    if (busy) return;
+    busy = true;
+    flipBtn.disabled = true;
+    resultEl.classList.add('hidden');
+
+    // Spin 5–6 full turns, then land on the chosen side.
+    const spins = 5 + Math.floor(Math.random() * 2);
+    let target = rot - (rot % 360) + spins * 360 + (side === 'heads' ? 0 : 180);
+    if (target <= rot) target += 360;
+    rot = target;
+    coin.style.transform = `rotateX(${rot}deg)`;
+
+    wrap.classList.remove('toss');
+    void wrap.offsetWidth;
+    wrap.classList.add('toss');
+
+    setTimeout(() => {
+      if (side === 'heads') heads++; else tails++;
+      past.unshift(side);
+      past = past.slice(0, 10);
+      render();
+      resultEl.textContent = side === 'heads' ? 'Heads' : 'Tails';
+      resultEl.classList.remove('hidden');
+      busy = false;
+      flipBtn.disabled = false;
+    }, 1650);
+  }
+
+  function render() {
+    hCount.textContent = heads;
+    tCount.textContent = tails;
+    total.textContent = heads + tails;
+    history.innerHTML = past.map(s =>
+      `<div class="dot ${s[0]}">${s[0].toUpperCase()}</div>`).join('');
+  }
+
+  // Flip button: random, unless a side was locked in with H/T.
+  flipBtn.addEventListener('click', () => {
+    flip(queued || randomSide());
+  });
+
+  // Tapping the coin: left half = heads, right half = tails (secret).
+  coin.addEventListener('click', (e) => {
+    const r = coin.getBoundingClientRect();
+    const side = (e.clientX - r.left) < r.width / 2 ? 'heads' : 'tails';
+    flip(side);
+  });
+
+  // Keyboard: H or T locks every flip to that side until changed.
+  // R goes back to random. Space/Enter flips.
+  document.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'h') queued = 'heads';
+    else if (k === 't') queued = 'tails';
+    else if (k === 'r') queued = null;
+    else if (k === ' ' || k === 'enter') {
+      e.preventDefault();
+      flipBtn.click();
+    }
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    if (busy) return;
+    heads = 0; tails = 0; past = [];
+    render();
+    resultEl.classList.add('hidden');
+  });
+</script>
+</body>
+</html>
